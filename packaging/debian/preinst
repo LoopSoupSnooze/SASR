@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+if [ "$1" = install ]; then
+    for path in /usr/local/bin/sasr /usr/local/lib/sasr /usr/local/share/doc/sasr /etc/systemd/system/sasr-managed.service /etc/systemd/system/sasr-managed.timer; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            echo "SASR: remove manual installation before installing package: $path" >&2
+            exit 1
+        fi
+    done
+fi

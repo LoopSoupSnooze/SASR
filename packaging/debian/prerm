@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    remove|deconfigure)
+        if [ -d /run/systemd/system ]; then
+            systemctl disable --now sasr-managed.timer
+            systemctl stop sasr-managed.service
+        fi
+        ;;
+esac

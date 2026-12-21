@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 0.1.1 development
+- Add opt-in managed CLI, manual install/uninstall and offline staging checks.
+- Add local Debian archive builder; no automatic enablement or hosted repository.
+- Begin isolated Go decision policy; compiler tests and actual installation lifecycle remain pending.
+
 ## 0.1.0 — experimental preview
 - Publish Linux/Docker/CIFS recovery reference based on the original tested Jellyfin prototype.
 - Introduce explicit environment configuration and restart-policy guard.

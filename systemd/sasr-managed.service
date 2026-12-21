@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=SASR managed Docker/CIFS recovery
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sasr/managed.env
+ExecStart=/usr/lib/sasr/sasr-cifs-recovery
+TimeoutStartSec=90s
