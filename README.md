@@ -10,9 +10,9 @@ SASR addresses a common failure mode: a service starts while its remote storage 
 
 1. Inspect the configured container and its storage mount.
 2. Stop a running container if its expected CIFS mount is absent or wrong.
-3. Probe the host mount and verify its exact source and filesystem type before starting a stopped container.
+3. Probe the host mount and verify its exact source and filesystem type, plus the container's configured bind mount, before starting a stopped container.
 4. If the existing correct mount is temporarily unavailable, wait for recovery instead of repeatedly restarting.
-5. Compare host and container device identifiers; attempt a restart if they differ.
+5. Compare host and container device identifiers; attempt a restart if they differ only after validating the configured bind.
 6. Log unhealthy Docker health checks rather than blindly restarting during an application migration.
 
 ## Get started
@@ -21,7 +21,7 @@ Read [installation](docs/installation.md) and [configuration](docs/configuration
 
 ## Status
 
-The original prototype was exercised on a Linux VM running Jellyfin over CIFS: deliberate container stop, maintenance pause/resume, absent share start guard, restored share, SMB interruption with no unnecessary restart, and guest reboot passed. This repository packages an adapted version with explicit configuration and an additional restart-policy guard. Mock checks exercise selected branches, not real mounts or Docker. See [validation](docs/validation.md) and [limitations](docs/architecture.md).
+The original prototype was exercised on a Linux VM running Jellyfin over CIFS: deliberate container stop, maintenance pause/resume, absent share start guard, restored share, SMB interruption with no unnecessary restart, and guest reboot passed. This repository packages an adapted version with explicit configuration and an additional restart-policy guard. The first repository build was piloted on a disposable read-only container and reproduced an incorrect-bind startup bug. A preflight guard and regression tests address it; live revalidation of that fix is pending. Mock checks exercise selected branches, not real mounts or Docker. See [validation](docs/validation.md) and [limitations](docs/architecture.md).
 
 ## Development
 

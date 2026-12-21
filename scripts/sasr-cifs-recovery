@@ -38,6 +38,22 @@ if ! policy=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$CONTAINER
     exit 2
 fi
 
+# A stopped container has no mount namespace to inspect. Validate Docker's
+# configured bind before any start/restart, not just the host filesystem.
+# MOUNT is restricted to simple paths above, so it is safe in this template.
+check_configured_bind() {
+    local template configured
+    template='{{range .Mounts}}{{if eq .Destination "'"$MOUNT"'"}}{{if and (eq .Type "bind") (eq .Source "'"$MOUNT"'")}}match{{else}}mismatch{{end}}{{"\n"}}{{end}}{{end}}'
+    if ! configured=$(docker inspect -f "$template" "$CONTAINER" 2>/dev/null); then
+        log "Cannot inspect configured container bind mount; refusing start/restart."
+        return 2
+    fi
+    if [[ "$configured" != "match" ]]; then
+        log "Incorrect configured container bind mount; refusing start/restart."
+        return 2
+    fi
+}
+
 container_dev=""
 if [[ "$running" == "true" ]]; then
     if [[ ! -r "/proc/$pid/mountinfo" ]]; then
@@ -71,11 +87,13 @@ if [[ -z "$host_dev" ]]; then
     exit 0
 fi
 if [[ "$running" != "true" ]]; then
+    check_configured_bind || exit $?
     log "Storage ready. Starting container."
     docker start "$CONTAINER"
     exit $?
 fi
 if [[ "$container_dev" != "$host_dev" ]]; then
+    check_configured_bind || exit $?
     log "Storage mount changed. Restarting container."
     docker restart -t 30 "$CONTAINER"
     exit $?
