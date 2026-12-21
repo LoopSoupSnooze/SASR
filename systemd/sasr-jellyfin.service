@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=SASR Jellyfin storage-aware recovery
+Wants=docker.service data.automount
+After=docker.service data.automount
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sasr/jellyfin.env
+ExecStart=/usr/local/sbin/sasr-cifs-recovery
+TimeoutStartSec=90s

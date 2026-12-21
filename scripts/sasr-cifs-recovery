@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# v0.1.0: Linux/Docker/CIFS reference implementation.
+set -u
+
+CONTAINER="${SASR_CONTAINER:-jellyfin}"
+MOUNT="${SASR_MOUNT:-/data}"
+EXPECTED_SOURCE="${SASR_EXPECTED_SOURCE:-}"
+
+log() { echo "[SASR] $*"; }
+
+# Fail closed until the operator explicitly configures the expected share.
+# Mountinfo escapes whitespace; v0.1 accepts simple absolute paths only.
+if [[ ! "$CONTAINER" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ||
+      ! "$MOUNT" =~ ^/[a-zA-Z0-9_./-]+$ || "$MOUNT" == "/" ||
+      ! "$EXPECTED_SOURCE" =~ ^//[^[:space:]\\]+/[^[:space:]\\]+$ ]]; then
+    log "Invalid or missing configuration; refusing service changes."
+    exit 2
+fi
+for cmd in docker findmnt timeout ls awk; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        log "Required command missing: $cmd"
+        exit 2
+    fi
+done
+
+if ! state=$(docker inspect -f '{{.State.Running}} {{.State.Pid}}' "$CONTAINER" 2>/dev/null); then
+    log "Container does not exist; manual inspection required."
+    exit 0
+fi
+read -r running pid <<< "$state"
+if [[ ! "$running" =~ ^(true|false)$ || ! "$pid" =~ ^[0-9]+$ ]]; then
+    log "Unexpected Docker state; retrying later."
+    exit 0
+fi
+if ! policy=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$CONTAINER" 2>/dev/null) || [[ "$policy" != "no" ]]; then
+    log "Container restart policy must be no; refusing service changes."
+    exit 2
+fi
+
+container_dev=""
+if [[ "$running" == "true" ]]; then
+    if [[ ! -r "/proc/$pid/mountinfo" ]]; then
+        log "Mount namespace unavailable; retrying later."
+        exit 0
+    fi
+    container_dev=$(awk -v path="$MOUNT" -v source="$EXPECTED_SOURCE" '
+        $5 == path {
+            for (i = 7; i <= NF; i++) {
+                if ($i == "-" && $(i+1) == "cifs" && $(i+2) == source) {
+                    print $3
+                    exit
+                }
+            }
+        }' "/proc/$pid/mountinfo")
+    if [[ -z "$container_dev" ]]; then
+        log "Incorrect container storage mount. Stopping container."
+        docker stop -t 30 "$CONTAINER"
+        exit $?
+    fi
+fi
+
+if ! timeout -k 2s 12s ls -A "$MOUNT" >/dev/null 2>&1; then
+    log "NAS unavailable; waiting for recovery."
+    exit 0
+fi
+host_dev=$(findmnt -rn -M "$MOUNT" -t cifs -o SOURCE,MAJ:MIN |
+    awk -v source="$EXPECTED_SOURCE" '$1 == source {print $2; exit}')
+if [[ -z "$host_dev" ]]; then
+    log "Expected CIFS share is not mounted."
+    exit 0
+fi
+if [[ "$running" != "true" ]]; then
+    log "Storage ready. Starting container."
+    docker start "$CONTAINER"
+    exit $?
+fi
+if [[ "$container_dev" != "$host_dev" ]]; then
+    log "Storage mount changed. Restarting container."
+    docker restart -t 30 "$CONTAINER"
+    exit $?
+fi
+health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unknown{{end}}' "$CONTAINER")
+if [[ "$health" == "unhealthy" ]]; then
+    log "Container reports unhealthy; inspection recommended."
+fi
+exit 0
