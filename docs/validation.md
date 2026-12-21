@@ -30,4 +30,20 @@ A disposable Docker container used a read-only CIFS bind and no network; the exi
 | Running container with wrong local bind | Stopped as intended |
 | Stopped container with wrong configured bind | **Failed:** host CIFS guard passed and wrong container started; test container subsequently stopped |
 
-The preflight fix requires exactly one expected bind before starting or restarting. Tests cover incorrect, absent, ambiguous and unreadable configured binds and a restart with incorrect configuration. Live regression and timer validation of the patched build remain pending. No real storage was unmounted for this pilot.
+The preflight fix requires exactly one expected bind before starting or restarting. Tests cover incorrect, absent, ambiguous and unreadable configured binds and a restart with incorrect configuration. The patched build passed live regression and temporary timer validation described below. No real storage was unmounted for this pilot.
+
+## Patched preview live regression (2026-12-21)
+
+Tested the patched source at commit `73113d462498f484561c6d255ce177014e0b6f86` on the same disposable read-only container and CIFS share. The production supervisor remained separate.
+
+| Scenario | Observed result |
+| --- | --- |
+| Offline regression suite | All 16 mocked tests passed |
+| Stopped container with wrong configured bind | Refused start/restart, exit 2, remained stopped |
+| Deliberate stop of correctly configured container | Started on direct supervisor check |
+| Temporary systemd unit verification | No errors reported for SASR units; unrelated XFS CPUAccounting deprecation warnings |
+| Timer-driven recovery | Temporary timer triggered oneshot; started stopped container and completed successfully |
+| Maintenance mode | Timer and service stopped; container stayed stopped over 15 seconds (longer than temporary 10-second repeat interval) |
+| Maintenance resume | Timer restarted; container running after 10 seconds |
+
+The temporary systemd timer used 5-second initial / 10-second repeat intervals rather than default boot and repeat settings. This validates timer integration, not a cold reboot of the patched version. Still pending: physical/VM reboot of the patched version, real NAS outage with patched build, stale mount replacement, long stalls, production media playback, portability, installer/package testing and stronger race/backoff safeguards. No claim of production certification or data protection is made.
