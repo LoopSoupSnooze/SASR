@@ -5,4 +5,4 @@
 - Introduce explicit environment configuration and restart-policy guard.
 - Include systemd example, maintenance and troubleshooting docs, and offline mock tests.
 - Document untested failure cases and planned generalized engine.
-- During live preview testing, a stopped container with an incorrect configured bind could start against a healthy host share. Require an exact bind type/source/destination match before start and restart; add regression coverage. No formal release tag has been published yet.
+- During live preview testing, a stopped container with an incorrect configured bind could start against a healthy host share. Require an exact bind type/source/destination match before start and restart; add regression coverage. Live regression and temporary timer/maintenance tests passed on the patched preview; see docs/validation.md. This is not a production-certified release.
