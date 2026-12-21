@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+config=/etc/sasr/managed.env
+timer=sasr-managed.timer
+service=sasr-managed.service
+die() { printf 'SASR: %s\n' "$*" >&2; exit 2; }
+root() { [[ $EUID == 0 ]] || die "Run this command with sudo."; }
+usage() {
+    cat <<'HELP'
+SASR 0.1.1-dev (experimental; one Docker/CIFS target)
+  sasr configure --container NAME --mount /PATH --source //HOST/SHARE
+  sasr doctor     Read-only configuration and storage checks (sudo)
+  sasr status     Display unit status
+  sasr pause      Disable timer and stop supervisor (sudo)
+  sasr resume     Validate, then enable timer (sudo)
+  sasr version
+Configuration does not activate recovery; pause does not stop the container.
+HELP
+}
+validate() {
+    [[ $container =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || die "Invalid container name"
+    [[ $mount =~ ^/[a-zA-Z0-9_./-]+$ && $mount != / && $mount != */ && $mount != *//* && /$mount/ != */../* && /$mount/ != */./* ]] || die "Use a simple canonical absolute mount path"
+    [[ $source =~ ^//[a-zA-Z0-9_.:-]+/[a-zA-Z0-9_./-]+$ ]] || die "Use a simple exact CIFS source //HOST/SHARE"
+}
+read_config() {
+    [[ -d /etc/sasr && ! -L /etc/sasr && $(stat -c '%u:%a' /etc/sasr) =~ ^0:(700|755)$ ]] || die "/etc/sasr must be root-owned mode 0700 or 0755"
+    [[ -f $config && ! -L $config ]] || die "Configuration absent; run sasr configure"
+    [[ $(stat -c '%u:%a' "$config") == 0:600 ]] || die "Configuration must be root-owned mode 0600"
+    container= mount= source=
+    local line
+    while IFS= read -r line || [[ -n $line ]]; do
+        case "$line" in
+            SASR_CONTAINER=*) [[ -z $container ]] || die "Duplicate container"; container=${line#*=} ;;
+            SASR_MOUNT=*) [[ -z $mount ]] || die "Duplicate mount"; mount=${line#*=} ;;
+            SASR_EXPECTED_SOURCE=*) [[ -z $source ]] || die "Duplicate source"; source=${line#*=} ;;
+            ''|'#'*) ;;
+            *) die "Unexpected configuration line" ;;
+        esac
+    done < "$config"
+    validate
+}
+doctor() {
+    read_config
+    local cmd policy template bind actual
+    for cmd in docker findmnt timeout awk; do command -v "$cmd" >/dev/null || die "Missing $cmd"; done
+    policy=$(docker container inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$container") || die "Cannot inspect container"
+    [[ $policy == no ]] || die "Container restart policy must be no"
+    template='{{range .Mounts}}{{if eq .Destination "'"$mount"'"}}{{if and (eq .Type "bind") (eq .Source "'"$mount"'")}}match{{else}}mismatch{{end}}{{"\n"}}{{end}}{{end}}'
+    bind=$(docker container inspect -f "$template" "$container") || die "Cannot inspect configured bind"
+    [[ $bind == match ]] || die "Incorrect configured container bind mount"
+    timeout -k 2s 12s ls -A "$mount" >/dev/null || die "Storage cannot be read"
+    actual=$(findmnt -rn -M "$mount" -t cifs -o SOURCE) || die "Expected CIFS share is not mounted"
+    [[ $actual == "$source" ]] || die "Incorrect CIFS source"
+    printf 'SASR: configuration, Docker bind, and host CIFS checks passed.\n'
+    printf 'Confirm no other supervisor manages this container before enabling.\n'
+}
+case "${1:-help}" in
+  configure)
+    root; shift; container= mount= source=
+    while (($#)); do
+        (($# >= 2)) || die "Missing option value"
+        case "$1" in
+          --container) container=$2 ;;
+          --mount) mount=$2 ;;
+          --source) source=$2 ;;
+          *) die "Unknown option: $1" ;;
+        esac
+        shift 2
+    done
+    validate
+    [[ ! -e $config && ! -L $config ]] || die "Configuration already exists; pause and review it manually"
+    if [[ ! -e /etc/sasr ]]; then mkdir -m 0700 /etc/sasr; fi
+    [[ -d /etc/sasr && ! -L /etc/sasr && $(stat -c '%u:%a' /etc/sasr) =~ ^0:(700|755)$ ]] || die "/etc/sasr must be root-owned mode 0700 or 0755"
+    (umask 077; set -C; printf 'SASR_CONTAINER=%s\nSASR_MOUNT=%s\nSASR_EXPECTED_SOURCE=%s\n' "$container" "$mount" "$source" > "$config")
+    printf 'Configuration saved; run sudo sasr doctor, then sudo sasr resume.\n'
+    ;;
+  doctor) [[ $# == 1 ]] || die "Unexpected arguments"; root; doctor ;;
+  status) [[ $# == 1 ]] || die "Unexpected arguments"; systemctl show "$timer" "$service" -p Id -p ActiveState -p UnitFileState -p LastTriggerUSec ;;
+  pause) [[ $# == 1 ]] || die "Unexpected arguments"; root; systemctl disable --now "$timer"; systemctl stop "$service" ;;
+  resume) [[ $# == 1 ]] || die "Unexpected arguments"; root; doctor; systemctl enable --now "$timer" ;;
+  version|--version) printf 'SASR 0.1.1-dev\n' ;;
+  help|--help|-h) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

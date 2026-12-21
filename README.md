@@ -17,7 +17,7 @@ SASR addresses a common failure mode: a service starts while its remote storage 
 
 ## Get started
 
-Read [installation](docs/installation.md) and [configuration](docs/configuration.md) before enabling the timer. A Jellyfin example is included in [examples/jellyfin](examples/jellyfin/). No existing service or mount configuration is altered automatically. Do not run this against a production-critical system without testing and backups.
+For the published preview, read [installation](docs/installation.md) and [configuration](docs/configuration.md) before enabling the timer. A Jellyfin example is included in [examples/jellyfin](examples/jellyfin/). No existing service or mount configuration is altered automatically. Do not run this against a production-critical system without testing and backups.
 
 ## Status
 
@@ -27,7 +27,7 @@ The original prototype was exercised on a Linux VM running Jellyfin over CIFS: d
 
 Run the offline mock suite from the repository root: `bash tests/test-recovery.sh`.
 
-SASR aims to stay accessible, lightweight, self-hostable and extensible. Future work is listed in [ROADMAP.md](ROADMAP.md); Go, native packages and Windows support are not implemented. Contributions and issue reports are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+SASR aims to stay accessible, lightweight, self-hostable and extensible. Future work is listed in [ROADMAP.md](ROADMAP.md); The unreleased branch adds an opt-in [managed CLI and installer](docs/managed-installation.md), a local [Debian packaging baseline](docs/packaging.md), and an isolated [Go policy scaffold](engine/README.md). These are not yet live-validated release features. Windows support and a hosted APT repository are not implemented. Contributions and issue reports are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 
