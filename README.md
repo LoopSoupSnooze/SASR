@@ -1,4 +1,4 @@
-# SASR — Storage-Aware Service Recovery
+# SASR: Storage-Aware Service Recovery
 
 A lightweight, dependency-aware recovery tool for storage-backed services.
 
