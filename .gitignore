@@ -1,0 +1,6 @@
+# Local deployment settings and diagnostic outputs
+*.env
+.env
+*.log
+.smbcred
+__pycache__/
