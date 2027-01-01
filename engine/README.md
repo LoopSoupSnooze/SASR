@@ -9,6 +9,7 @@ requests inspection.
 
 Run `go test ./...` from this directory with Go 1.22 or newer. These tests were
 authored but not run in the initial development environment (no Go compiler).
+The [first CI run](https://github.com/LoopSoupSnooze/SASR/actions/runs/53172606049) passed `go vet ./...` and unit tests on Go 1.22.x and stable (2027-01-01).
 Next steps: adapter contracts, bounded I/O, identity checks, transition
 revalidation, concurrency control and integration tests. The Bash recovery
 script remains the reference implementation until equivalence is demonstrated.

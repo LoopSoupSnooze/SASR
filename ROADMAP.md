@@ -7,7 +7,9 @@
 
 ## Unreleased development
 - Managed CLI, installer/uninstaller and local Debian archive builder: offline staging/build verified; live lifecycle pending.
-- Dependency-free Go policy scaffold: authored, compiler and adapter tests pending.
+- Dependency-free Go policy scaffold: CI vet and unit tests pass on Go 1.22 and stable; adapter and integration tests pending.
+
+- CI for mocked recovery, staging and Debian archive checks: passing on Ubuntu 24.04.
 
 ## Future work (not implemented or committed dates)
 - Reliable mount identity and health probes; bounded retry/backoff and observability.
