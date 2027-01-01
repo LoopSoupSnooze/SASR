@@ -26,10 +26,17 @@ if command -v dpkg-deb >/dev/null; then
     deb="$tmp/out/sasr-recovery_0.1.1~dev1_all.deb"
     [[ $(dpkg-deb -f "$deb" Package) == sasr-recovery ]]
     [[ $(dpkg-deb -f "$deb" Architecture) == all ]]
+    [[ $(dpkg-deb -f "$deb" Version) == 0.1.1~dev1 ]]
     dpkg-deb -x "$deb" "$tmp/extracted"
     dpkg-deb -e "$deb" "$tmp/control"
     cmp scripts/sasr "$tmp/extracted/usr/bin/sasr"
-    [[ -x "$tmp/control/postinst" && -x "$tmp/control/prerm" ]]
+    for hook in preinst postinst prerm postrm; do
+        [[ -x "$tmp/control/$hook" ]]
+        cmp "packaging/debian/$hook" "$tmp/control/$hook"
+    done
+    cmp scripts/sasr-cifs-recovery "$tmp/extracted/usr/lib/sasr/sasr-cifs-recovery"
+    grep -Fx 'ExecStart=/usr/lib/sasr/sasr-cifs-recovery' "$tmp/extracted/usr/lib/systemd/system/sasr-managed.service"
+    [[ -x "$tmp/extracted/usr/bin/sasr" && -x "$tmp/extracted/usr/lib/sasr/sasr-cifs-recovery" ]]
     [[ ! -e "$tmp/extracted/etc/sasr" ]]
     if bash scripts/build-deb.sh "$tmp/out"; then exit 1; fi
     echo "PASS: Debian archive build, extraction, hooks and overwrite guard"

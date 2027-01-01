@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — 0.1.1 development
+- Add CI for offline recovery, Debian archive checks, and Go policy validation; extend archive assertions.
 - Add opt-in managed CLI, manual install/uninstall and offline staging checks.
 - Add local Debian archive builder; no automatic enablement or hosted repository.
 - Begin isolated Go decision policy; compiler tests and actual installation lifecycle remain pending.
