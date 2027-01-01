@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: CI
+
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell-and-package:
+    name: Bash recovery and Debian archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify test prerequisites
+        run: |
+          command -v bash
+          command -v dpkg-deb
+      - name: Run mocked recovery checks
+        run: bash tests/test-recovery.sh
+      - name: Check staging and package construction
+        run: bash tests/test-installation.sh
+
+  go-policy:
+    name: Go policy (Go ${{ matrix.go-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ['1.22.x', 'stable']
+    defaults:
+      run:
+        working-directory: engine
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: ${{ matrix.go-version }}
+          cache: false
+      - name: Check toolchain
+        run: go version
+      - name: Vet policy
+        run: go vet ./...
+      - name: Test policy
+        run: go test -count=1 -cover ./...

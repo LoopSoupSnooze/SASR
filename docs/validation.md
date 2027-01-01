@@ -47,3 +47,15 @@ Tested the patched source at commit `73113d462498f484561c6d255ce177014e0b6f86` o
 | Maintenance resume | Timer restarted; container running after 10 seconds |
 
 The temporary systemd timer used 5-second initial / 10-second repeat intervals rather than default boot and repeat settings. This validates timer integration, not a cold reboot of the patched version. Still pending: physical/VM reboot of the patched version, real NAS outage with patched build, stale mount replacement, long stalls, production media playback, portability, installer/package testing and stronger race/backoff safeguards. No claim of production certification or data protection is made.
+
+## Offline development CI (2027-01-01)
+
+The [first CI run](https://github.com/LoopSoupSnooze/SASR/actions/runs/53172606049) on commit `ed15ab32360634d40075e3aea53f4af3d6c76249` completed successfully on Ubuntu 24.04:
+
+| Job | Observed result |
+| --- | --- |
+| Bash recovery and Debian archive | All 16 mocked recovery checks and installation/packaging assertions passed |
+| Go policy (Go 1.22.x) | Toolchain setup, `go vet ./...` and unit tests passed |
+| Go policy (stable) | Toolchain setup, `go vet ./...` and unit tests passed |
+
+These checks exercise mocked decisions, file staging, archive construction/extraction and the isolated Go policy. They do not exercise live maintainer hooks, systemd activation, Docker/CIFS integration, upgrades, cold boot or NAS outages. The Bash implementation remains the reference runtime.
